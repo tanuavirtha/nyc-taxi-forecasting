@@ -1,0 +1,28 @@
+# Virtual environment
+venv/
+
+# Large data files — too big for GitHub
+data/raw/
+
+# Environment variables — never commit passwords
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# Model file — large, can be regenerated
+models/taxi_demand_model.pkl
+
+# Spark logs
+derby.log
+metastore_db/
+
+# Mac files
+.DS_Store
+*.ipynb
+models/*.png
+data/reference/taxi_zones.zip
+data/reference/taxi_zones_shapefile/

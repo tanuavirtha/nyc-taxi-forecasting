@@ -1,0 +1,13 @@
+{
+  "rmse": 20.57,
+  "mae": 12.26,
+  "mape": 30.34,
+  "mape_busy": 19.05,
+  "mape_50": 13.65,
+  "n_estimators": 1200,
+  "n_features": 19,
+  "train_rows": 585621,
+  "test_rows": 232586,
+  "version": "4.0",
+  "trained_at": "2026-07-11T20:33:04.586331"
+}

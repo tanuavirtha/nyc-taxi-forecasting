@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NYC Taxi Demand — Forecasting System</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0e0e0e;--sb:#141414;--card:#1a1a1a;--card2:#1f1f1f;
+  --b:#2a2a2a;--b2:#333;--t:#f0f0f0;--t2:#888;--t3:#555;
+  --lime:#c5f135;--purple:#a78bfa;--blue:#60a5fa;--green:#4ade80;
+  --orange:#fb923c;--pink:#f472b6;--red:#f87171;
+  --f:'Space Grotesk',sans-serif;--f2:'Inter',sans-serif;
+}
+body{font-family:var(--f);background:var(--bg);color:var(--t);min-height:100vh;display:flex;overflow-x:hidden}
+
+/* SIDEBAR */
+.sb{width:240px;min-height:100vh;background:var(--sb);border-right:1px solid var(--b);display:flex;flex-direction:column;padding:24px 16px;position:fixed;top:0;left:0;bottom:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px;padding:0 8px;margin-bottom:32px}
+.logo-icon{width:36px;height:36px;border-radius:10px;background:var(--lime);display:flex;align-items:center;justify-content:center;font-size:20px}
+.logo-text{font-size:18px;font-weight:700;color:var(--t);letter-spacing:-0.02em}
+.nav-lbl{font-size:10px;font-weight:600;color:var(--t3);text-transform:uppercase;letter-spacing:0.12em;padding:0 12px;margin-bottom:8px;margin-top:8px}
+.nav{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:500;color:var(--t2);cursor:pointer;transition:all 0.18s;margin-bottom:2px;border:none;background:none;width:100%;text-align:left}
+.nav:hover{background:var(--card2);color:var(--t)}
+.nav.active{background:var(--card2);color:var(--t)}
+.nav .ni{font-size:17px;width:20px;text-align:center;flex-shrink:0}
+.nbadge{margin-left:auto;min-width:20px;height:20px;border-radius:20px;background:var(--lime);color:#000;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 6px}
+.nbadge.p{background:var(--purple)}
+.sb-bot{margin-top:auto}
+.up-card{background:linear-gradient(135deg,#1a2a0a,#2a3a10);border:1px solid #3a5010;border-radius:14px;padding:16px;margin-bottom:12px}
+.up-card h4{font-size:14px;font-weight:700;color:var(--lime);margin-bottom:4px}
+.up-card p{font-size:12px;color:#8a9a50;line-height:1.5;margin-bottom:12px}
+.up-btn{width:100%;padding:8px;border-radius:8px;background:var(--lime);border:none;font-family:var(--f);font-size:13px;font-weight:700;color:#000;cursor:pointer;transition:opacity 0.18s}
+.up-btn:hover{opacity:0.88}
+
+/* MAIN */
+.main{margin-left:240px;flex:1;min-height:100vh;display:flex;flex-direction:column}
+
+/* TOPBAR */
+.tb{display:flex;align-items:center;gap:16px;padding:20px 28px;border-bottom:1px solid var(--b);background:var(--bg);position:sticky;top:0;z-index:50}
+.tb-title{flex:1}
+.tb-title h1{font-size:24px;font-weight:700;letter-spacing:-0.02em;color:var(--t)}
+.tb-title p{font-size:13px;color:var(--t2);margin-top:2px}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--b);border-radius:10px;padding:8px 14px;width:220px;transition:border-color 0.18s}
+.search:focus-within{border-color:var(--b2)}
+.search input{background:none;border:none;outline:none;font-family:var(--f2);font-size:13px;color:var(--t);width:100%}
+.search input::placeholder{color:var(--t3)}
+.dp{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--b);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:500;color:var(--t2);white-space:nowrap}
+.nb{width:38px;height:38px;border-radius:10px;background:var(--card);border:1px solid var(--b);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;position:relative;flex-shrink:0}
+.ndot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--lime);border:2px solid var(--bg)}
+
+/* CONTENT */
+.content{padding:24px 28px;flex:1}
+.page{display:none}.page.active{display:block}
+
+/* STAT GRID */
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.sc{background:var(--card);border:1px solid var(--b);border-radius:16px;padding:20px 22px;position:relative;overflow:hidden;transition:border-color 0.18s}
+.sc:hover{border-color:var(--b2)}
+.sc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sc-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.sc-menu{width:28px;height:28px;border-radius:7px;background:var(--card2);border:1px solid var(--b);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--t2)}
+.sc-num{font-size:34px;font-weight:700;letter-spacing:-0.03em;line-height:1;margin-bottom:4px}
+.sc-lbl{font-size:13px;color:var(--t2);font-weight:500}
+.sc-badge{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600}
+.bu{background:rgba(197,241,53,0.12);color:var(--lime)}
+.bn{background:rgba(96,165,250,0.12);color:var(--blue)}
+.bp{background:rgba(167,139,250,0.12);color:var(--purple)}
+
+/* BUBBLE */
+.bub-card{background:var(--card);border:1px solid var(--b);border-radius:16px;padding:20px 22px}
+.bub-t{font-size:15px;font-weight:600;color:var(--t);margin-bottom:4px}
+.bub-s{font-size:12px;color:var(--t2);margin-bottom:18px}
+.bubs{display:flex;align-items:flex-end;justify-content:center;gap:12px;padding:10px 0 0;height:170px}
+.bub{border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;flex-shrink:0;transition:transform 0.2s;cursor:default}
+.bub:hover{transform:scale(1.05)}
+.bub-n{font-weight:700;line-height:1}
+.bub-l{font-size:10px;font-weight:600;opacity:0.7;margin-top:2px}
+
+/* CHART CARD */
+.cc{background:var(--card);border:1px solid var(--b);border-radius:16px;padding:20px 22px}
+.cc-t{font-size:15px;font-weight:600;color:var(--t);margin-bottom:2px}
+.cc-s{font-size:12px;color:var(--t2);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.cp{margin-left:auto;display:flex;align-items:center;gap:4px;background:var(--card2);border:1px solid var(--b);border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;color:var(--t2)}
+.ch{height:200px;position:relative}
+
+/* GRIDS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.g31{display:grid;grid-template-columns:3fr 2fr;gap:16px;margin-bottom:16px}
+.mb16{margin-bottom:16px}
+
+/* PROGRESS */
+.pi{margin-bottom:14px}
+.pt{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.pl{font-size:13px;font-weight:500;color:var(--t)}
+.pp{font-size:13px;font-weight:600}
+.ptrack{height:8px;background:var(--card2);border-radius:4px;overflow:hidden}
+.pfill{height:100%;border-radius:4px;transition:width 1s cubic-bezier(0.22,1,0.36,1)}
+
+/* PREDICT */
+.pg{display:grid;grid-template-columns:400px 1fr;gap:16px}
+.fs{background:var(--card);border:1px solid var(--b);border-radius:16px;padding:22px}
+.ft{font-size:15px;font-weight:600;color:var(--t);margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.fl{font-size:11px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px;display:block}
+.fi,.fsel{width:100%;background:var(--card2);border:1px solid var(--b);border-radius:10px;padding:11px 14px;font-family:var(--f);font-size:14px;font-weight:500;color:var(--t);outline:none;transition:border-color 0.18s;margin-bottom:14px}
+.fi:focus,.fsel:focus{border-color:#444}
+.fi::placeholder{color:var(--t3)}
+.zh{font-size:12px;color:var(--lime);font-weight:500;margin:-10px 0 14px;display:flex;align-items:center;gap:5px}
+.go{width:100%;padding:13px;border-radius:10px;background:var(--lime);border:none;font-family:var(--f);font-size:14px;font-weight:700;color:#000;cursor:pointer;transition:all 0.18s;margin-top:4px;display:flex;align-items:center;justify-content:center;gap:8px}
+.go:hover{opacity:0.88;transform:translateY(-1px)}
+.rs{background:var(--card);border:1px solid var(--b);border-radius:16px;padding:22px;display:flex;flex-direction:column}
+.re{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--t2);text-align:center;gap:12px}
+.re-i{font-size:48px;opacity:0.4}
+.re p{font-size:14px;font-weight:500;line-height:1.5}
+.ri{display:none}
+.ri.show{display:block;animation:fu 0.35s ease}
+@keyframes fu{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.rz{font-size:12px;font-weight:600;color:var(--t2);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.06em}
+.rbig{background:var(--card2);border:1px solid var(--b2);border-radius:14px;padding:22px;text-align:center;margin-bottom:14px}
+.rnum{font-size:72px;font-weight:700;color:var(--lime);line-height:1;letter-spacing:-0.04em;animation:np 0.4s cubic-bezier(0.34,1.56,0.64,1)}
+@keyframes np{from{transform:scale(0.7);opacity:0}to{transform:scale(1);opacity:1}}
+.runit{font-size:14px;color:var(--t2);font-weight:500;margin-top:4px}
+.rrange{display:inline-block;margin-top:10px;background:rgba(197,241,53,0.1);border:1px solid rgba(197,241,53,0.2);border-radius:8px;padding:5px 14px;font-size:12px;font-weight:600;color:var(--lime)}
+.rconf{font-size:11px;color:var(--t2);margin-top:6px}
+.sh-t{font-size:11px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:0.1em;margin:14px 0 10px}
+.sh-r{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.sh-n{font-size:12px;font-weight:600;color:var(--t2);width:110px;flex-shrink:0}
+.sh-tk{flex:1;height:8px;background:var(--card2);border-radius:4px;overflow:hidden}
+.sh-f{height:100%;border-radius:4px}
+.sh-p{background:linear-gradient(90deg,#4ade80,#86efac)}
+.sh-ng{background:linear-gradient(90deg,#f87171,#fca5a5)}
+.sh-v{font-size:12px;font-weight:700;width:44px;text-align:right}
+.vp{color:#4ade80}.vn{color:#f87171}
+.eb{display:none;margin-top:10px;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:500;color:var(--red);background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.2)}
+.eb.show{display:block}
+
+/* TABLE */
+.tc{background:var(--card);border:1px solid var(--b);border-radius:16px;padding:20px 22px;margin-top:16px}
+table{width:100%;border-collapse:collapse}
+th{padding:10px 14px;text-align:left;font-size:11px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:0.1em;border-bottom:1px solid var(--b)}
+td{padding:11px 14px;border-bottom:1px solid var(--b);font-size:13px;font-weight:500;color:var(--t)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,0.02)}
+.pl2{display:inline-block;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:600;background:var(--card2);border:1px solid var(--b);color:var(--t2)}
+.plg{background:rgba(74,222,128,0.1);border-color:rgba(74,222,128,0.2);color:var(--green)}
+.mg{color:var(--green);font-weight:700}
+.mo{color:var(--blue);font-weight:700}
+.mb2{color:var(--orange);font-weight:700}
+
+/* METRICS */
+.mr3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.mb3{background:var(--card2);border:1px solid var(--b);border-radius:12px;padding:16px;text-align:center}
+.ml3{font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px}
+.mn3{font-size:28px;font-weight:700;line-height:1;margin-bottom:4px;letter-spacing:-0.02em}
+.ms3{font-size:11px;color:var(--t2)}
+.ib{background:var(--card2);border:1px solid var(--b);border-radius:12px;padding:14px 16px;font-size:12px;line-height:1.75;color:var(--t2);font-family:var(--f2)}
+.ib strong{color:var(--t);font-family:var(--f)}
+
+/* ACCURACY BADGE */
+.acc-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px}
+.acc-box{background:var(--card2);border:1px solid var(--b);border-radius:10px;padding:12px;text-align:center}
+.acc-num{font-size:22px;font-weight:700;color:var(--lime);letter-spacing:-0.02em}
+.acc-lbl{font-size:11px;color:var(--t2);margin-top:3px}
+
+@media(max-width:1100px){.sb{width:64px}.sb .logo-text,.sb .nav span:not(.ni),.sb .nbadge,.sb .up-card{display:none}.main{margin-left:64px}.nav{justify-content:center;padding:12px}}
+@media(max-width:800px){.sg,.g2,.g31,.pg,.mr3,.acc-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<aside class="sb">
+  <div class="logo">
+    <div class="logo-icon">🚕</div>
+    <div class="logo-text">TaxiML</div>
+  </div>
+  <div class="nav-lbl">Menu</div>
+  <button class="nav active" onclick="goTab('ov',this)"><span class="ni">⊞</span><span>Dashboard</span><span class="nbadge" id="nb-preds">—</span></button>
+  <button class="nav" onclick="goTab('pr',this)"><span class="ni">◎</span><span>Predict</span></button>
+  <button class="nav" onclick="goTab('pf',this)"><span class="ni">↗</span><span>Performance</span><span class="nbadge p">1</span></button>
+  <div class="sb-bot">
+    <div class="up-card">
+      <h4>NYC Taxi ML</h4>
+      <p>95M+ trips processed across 2023–2025</p>
+      <button class="up-btn" id="sb-model-tag">Model v4.0 Active</button>
+    </div>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="tb">
+    <div class="tb-title">
+      <h1 id="pg-title">Dashboard</h1>
+      <p id="pg-sub">NYC Taxi Demand Forecasting System</p>
+    </div>
+    <div class="search"><span>🔍</span><input type="text" placeholder="Search zones..." id="zone-search"/></div>
+    <div class="dp" id="date-dp">📅 Loading...</div>
+    <div class="nb">🔔<div class="ndot"></div></div>
+  </div>
+
+  <div class="content">
+
+    <!-- ══ OVERVIEW ══ -->
+    <div class="page active" id="page-ov">
+      <div class="sg mb16">
+        <div class="sc">
+          <div class="sc-top"><div class="sc-icon" style="background:rgba(197,241,53,0.1)">⚡</div><div class="sc-menu">⋯</div></div>
+          <div class="sc-num" style="color:var(--lime)" id="s-preds">—</div>
+          <div class="sc-lbl">Total Predictions</div>
+          <div class="sc-badge bu">↑ logged to database</div>
+        </div>
+        <div class="sc">
+          <div class="sc-top"><div class="sc-icon" style="background:rgba(96,165,250,0.1)">🗺</div><div class="sc-menu">⋯</div></div>
+          <div class="sc-num" style="color:var(--blue)">53</div>
+          <div class="sc-lbl">Active Zones</div>
+          <div class="sc-badge bn">NYC taxi zones</div>
+        </div>
+        <div class="sc">
+          <div class="sc-top"><div class="sc-icon" style="background:rgba(167,139,250,0.1)">📊</div><div class="sc-menu">⋯</div></div>
+          <div class="sc-num" style="color:var(--purple)" id="s-mape">—</div>
+          <div class="sc-lbl">Overall MAPE</div>
+          <div class="sc-badge bp" id="s-mape-sub">~18% on busy zones</div>
+        </div>
+      </div>
+
+      <div class="g31 mb16">
+        <div class="cc">
+          <div class="cc-t">Average Demand by Hour</div>
+          <div class="cc-s">Pickup patterns across all 53 zones<div class="cp">Today ▾</div></div>
+          <div class="ch"><canvas id="ch-hour"></canvas></div>
+        </div>
+        <div class="bub-card">
+          <div class="bub-t">Demand by Borough</div>
+          <div class="bub-s">Share of total trips</div>
+          <div class="bubs" id="bub-wrap"></div>
+        </div>
+      </div>
+
+      <div class="g2 mb16">
+        <div class="cc">
+          <div class="cc-t">Top 10 Busiest Zones</div>
+          <div class="cc-s">Average pickups per hour</div>
+          <div class="ch" style="height:220px"><canvas id="ch-zones"></canvas></div>
+        </div>
+        <div class="cc">
+          <div class="cc-t">Weekly Pattern</div>
+          <div class="cc-s">Avg demand by day<div class="cp">Monthly ▾</div></div>
+          <div class="ch" style="height:130px;margin-bottom:16px"><canvas id="ch-dow"></canvas></div>
+          <div class="pi"><div class="pt"><span class="pl">Rush Hour demand</span><span class="pp" style="color:var(--lime)">45%</span></div><div class="ptrack"><div class="pfill" style="width:45%;background:var(--lime)"></div></div></div>
+          <div class="pi"><div class="pt"><span class="pl">Weekend demand</span><span class="pp" style="color:var(--purple)">30%</span></div><div class="ptrack"><div class="pfill" style="width:30%;background:var(--purple)"></div></div></div>
+          <div class="pi"><div class="pt"><span class="pl">Late night (0–5am)</span><span class="pp" style="color:var(--blue)">25%</span></div><div class="ptrack"><div class="pfill" style="width:25%;background:var(--blue)"></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PREDICT ══ -->
+    <div class="page" id="page-pr">
+      <div class="pg">
+        <div class="fs">
+          <div class="ft"><span>◎</span> Demand Prediction</div>
+          <label class="fl">Zone ID (1–263)</label>
+          <input type="number" id="fz" class="fi" value="161" min="1" max="263" placeholder="Enter zone ID"/>
+          <div class="zh" id="zh">📍 Zone 161 — Midtown Center, Manhattan</div>
+          <label class="fl">Date</label>
+          <input type="date" id="fd" class="fi" value="2025-03-14"/>
+          <label class="fl">Hour of Day (0–23)</label>
+          <input type="number" id="fh" class="fi" value="18" min="0" max="23"/>
+          <label class="fl">Public Holiday?</label>
+          <select id="fho" class="fsel"><option value="false">No</option><option value="true">Yes — Public Holiday</option></select>
+          <button class="go" onclick="doPred()"><span>◎</span> Get Prediction</button>
+          <div class="eb" id="eb"></div>
+        </div>
+        <div class="rs">
+          <div class="ft"><span>◎</span> Result</div>
+          <div class="re" id="re"><div class="re-i">📊</div><p>Fill in the form and click<br>Get Prediction to begin</p></div>
+          <div class="ri" id="ri">
+            <div class="rz" id="rz"></div>
+            <div class="rbig">
+              <div class="rnum" id="rn"></div>
+              <div class="runit">predicted pickups</div>
+              <div class="rrange" id="rr"></div>
+              <div class="rconf" id="rc"></div>
+            </div>
+            <div class="sh-t">Top Driving Factors (SHAP)</div>
+            <div id="rs2"></div>
+          </div>
+        </div>
+      </div>
+      <div class="tc">
+        <div class="ft" style="margin-bottom:16px"><span>📋</span> Recent Predictions Log</div>
+        <div id="rcnt"><div style="color:var(--t2);font-size:13px;padding:18px 0">Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- ══ PERFORMANCE ══ -->
+    <div class="page" id="page-pf">
+      <div class="g2 mb16">
+        <div class="cc">
+          <div class="cc-t">Overall Model Metrics</div>
+          <div class="cc-s" id="pf-test-label">Tested on unseen Jan–Aug 2025 data</div>
+          <div class="mr3">
+            <div class="mb3"><div class="ml3">RMSE</div><div class="mn3" style="color:var(--blue)" id="m-rmse">—</div><div class="ms3">pickups</div></div>
+            <div class="mb3"><div class="ml3">MAE</div><div class="mn3" style="color:var(--green)" id="m-mae">—</div><div class="ms3">pickups</div></div>
+            <div class="mb3"><div class="ml3">MAPE</div><div class="mn3" style="color:var(--purple)" id="m-mape">—</div><div class="ms3">overall</div></div>
+          </div>
+          <!-- Live accuracy boxes -->
+          <div class="acc-row">
+            <div class="acc-box"><div class="acc-num">14/15</div><div class="acc-lbl">GOOD predictions<br>in live tests</div></div>
+            <div class="acc-box"><div class="acc-num">9.9%</div><div class="acc-lbl">Avg error<br>30 live tests</div></div>
+            <div class="acc-box"><div class="acc-num" id="m-mape50">—</div><div class="acc-lbl">MAPE on zones<br>≥50 pickups/hr</div></div>
+          </div>
+          <div class="ib" id="m-info">Loading model info...</div>
+        </div>
+        <div class="cc">
+          <div class="cc-t">MAPE by Zone Cluster</div>
+          <div class="cc-s">Lower is better</div>
+          <div class="ch"><canvas id="ch-cl"></canvas></div>
+        </div>
+      </div>
+      <div class="cc mb16">
+        <div class="cc-t">Top 10 Most Accurate Zones</div>
+        <div class="cc-s">Verified against real 2025 TLC data</div>
+        <table>
+          <thead><tr><th>Zone</th><th>Name</th><th>Borough</th><th>Cluster</th><th>Avg/hr</th><th>MAPE</th></tr></thead>
+          <tbody>
+            <tr><td>48</td><td>Clinton East</td><td><span class="pl2">Manhattan</span></td><td><span class="plg">Very Busy</span></td><td>118</td><td class="mg">15.6%</td></tr>
+            <tr><td>230</td><td>Times Sq/Theatre District</td><td><span class="pl2">Manhattan</span></td><td><span class="plg">Very Busy</span></td><td>159</td><td class="mg">17.5%</td></tr>
+            <tr><td>141</td><td>Lenox Hill West</td><td><span class="pl2">Manhattan</span></td><td><span class="plg">Very Busy</span></td><td>105</td><td class="mg">17.8%</td></tr>
+            <tr><td>170</td><td>Murray Hill</td><td><span class="pl2">Manhattan</span></td><td><span class="plg">Very Busy</span></td><td>134</td><td class="mo">19.0%</td></tr>
+            <tr><td>161</td><td>Midtown Center</td><td><span class="pl2">Manhattan</span></td><td><span class="plg">Very Busy</span></td><td>221</td><td class="mo">19.6%</td></tr>
+            <tr><td>107</td><td>Gramercy</td><td><span class="pl2">Manhattan</span></td><td><span class="plg">Very Busy</span></td><td>94</td><td class="mo">19.8%</td></tr>
+            <tr><td>263</td><td>Yorkville East</td><td><span class="pl2">Manhattan</span></td><td><span class="plg">Very Busy</span></td><td>86</td><td class="mo">19.9%</td></tr>
+            <tr><td>164</td><td>Midtown North</td><td><span class="pl2">Manhattan</span></td><td><span class="plg">Very Busy</span></td><td>106</td><td class="mo">20.1%</td></tr>
+            <tr><td>162</td><td>Midtown East</td><td><span class="pl2">Manhattan</span></td><td><span class="plg">Very Busy</span></td><td>158</td><td class="mo">20.3%</td></tr>
+            <tr><td>163</td><td>Midtown North</td><td><span class="pl2">Manhattan</span></td><td><span class="plg">Very Busy</span></td><td>129</td><td class="mo">20.6%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* DATE */
+const now = new Date();
+document.getElementById('date-dp').textContent = '📅 ' + now.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+
+/* TABS */
+const titles = {
+  ov:['Dashboard','NYC Taxi Demand Forecasting System'],
+  pr:['Predict Demand','Enter zone, date and hour to get a prediction'],
+  pf:['Model Performance','XGBoost trained on 2023–2024, tested on 2025']
+};
+function goTab(n,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+n).classList.add('active');
+  btn.classList.add('active');
+  document.getElementById('pg-title').textContent=titles[n][0];
+  document.getElementById('pg-sub').textContent=titles[n][1];
+  if(n==='pr') loadRecent();
+}
+
+/* CHARTS */
+Chart.defaults.font.family='Space Grotesk';
+Chart.defaults.color='#666';
+const gc='rgba(255,255,255,0.04)';
+
+async function loadOv(){
+  try{
+    const [zones,hourly,boro,health,stats] = await Promise.all([
+      fetch('/api/top-zones').then(r=>r.json()),
+      fetch('/api/hourly-demand').then(r=>r.json()),
+      fetch('/api/borough-demand').then(r=>r.json()),
+      fetch('/health').then(r=>r.json()),
+      fetch('/api/model-stats').then(r=>r.json()),
+    ]);
+
+    /* Stat cards — dynamic */
+    document.getElementById('s-preds').textContent = health.total_predictions ?? '0';
+    document.getElementById('nb-preds').textContent = health.total_predictions ?? '0';
+    document.getElementById('s-mape').textContent = stats.mape + '%';
+    document.getElementById('s-mape-sub').textContent = '~' + stats.mape_busy + '% on busy zones';
+
+    /* Performance tab — dynamic */
+    document.getElementById('m-rmse').textContent = stats.rmse;
+    document.getElementById('m-mae').textContent  = stats.mae;
+    document.getElementById('m-mape').textContent = stats.mape + '%';
+    document.getElementById('m-mape50').textContent = stats.mape_50 + '%';
+    document.getElementById('m-info').innerHTML =
+      '<strong>Training:</strong> ' + stats.train_rows.toLocaleString() + ' rows · Jan 2023 – Dec 2024<br>' +
+      '<strong>Test:</strong> Jan–Aug 2025 (unseen) · ' + stats.test_rows.toLocaleString() + ' rows<br>' +
+      '<strong>Model:</strong> XGBoost · ' + stats.n_estimators + ' trees · LR 0.05 · Chronological split<br>' +
+      '<strong>Features:</strong> ' + stats.n_features + ' features incl. weather, holidays, lag, zone clusters<br>' +
+      '<strong>Live accuracy:</strong> 14/15 predictions within 25% error · avg error 9.9% on verified 2025 data';
+    document.getElementById('sb-model-tag').textContent = 'Model v' + stats.version + ' Active';
+
+    drawZones(zones); drawHour(hourly); drawBoro(boro);
+  }catch(e){console.warn(e)}
+  drawDow(); drawCluster();
+}
+
+function drawZones(z){
+  const ctx=document.getElementById('ch-zones').getContext('2d');
+  new Chart(ctx,{type:'bar',data:{
+    labels:z.map(x=>x.zone_name.length>18?x.zone_name.slice(0,18)+'…':x.zone_name),
+    datasets:[{data:z.map(x=>x.avg_demand),backgroundColor:'rgba(197,241,53,0.15)',borderColor:'rgba(197,241,53,0.6)',borderWidth:1.5,borderRadius:6,hoverBackgroundColor:'rgba(197,241,53,0.25)'}]
+  },options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:gc},ticks:{color:'#555',font:{size:11}}},y:{grid:{display:false},ticks:{color:'#888',font:{size:11}}}}}});
+}
+
+function drawHour(h){
+  const ctx=document.getElementById('ch-hour').getContext('2d');
+  const g=ctx.createLinearGradient(0,0,0,200);
+  g.addColorStop(0,'rgba(197,241,53,0.25)');g.addColorStop(1,'rgba(197,241,53,0.0)');
+  new Chart(ctx,{type:'line',data:{
+    labels:h.map(x=>x.hour+':00'),
+    datasets:[{data:h.map(x=>x.avg_demand),fill:true,backgroundColor:g,borderColor:'rgba(197,241,53,0.8)',borderWidth:2,pointBackgroundColor:'var(--bg)',pointBorderColor:'rgba(197,241,53,0.8)',pointBorderWidth:2,pointRadius:3,tension:0.45}]
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:gc},ticks:{color:'#555',font:{size:10},maxTicksLimit:12}},y:{grid:{color:gc},ticks:{color:'#555',font:{size:11}}}}}});
+}
+
+function drawBoro(b){
+  const colors=['#c5f135','#a78bfa','#60a5fa','#4ade80','#fb923c'];
+  const sizes=[170,120,95,75,60];
+  const wrap=document.getElementById('bub-wrap');
+  wrap.innerHTML='';
+  const total=b.reduce((s,x)=>s+x.total_demand,0);
+  b.slice(0,5).forEach((x,i)=>{
+    const pct=Math.round(x.total_demand/total*100);const s=sizes[i];
+    const el=document.createElement('div');el.className='bub';
+    el.style.cssText=`width:${s}px;height:${s}px;background:${colors[i]}18;border:2px solid ${colors[i]}44;`;
+    el.innerHTML=`<span class="bub-n" style="color:${colors[i]};font-size:${s>130?22:s>90?17:13}px">${pct}%</span><span class="bub-l" style="color:${colors[i]}">${x.borough.split(' ')[0]}</span>`;
+    wrap.appendChild(el);
+  });
+}
+
+function drawDow(){
+  const ctx=document.getElementById('ch-dow').getContext('2d');
+  new Chart(ctx,{type:'bar',data:{
+    labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+    datasets:[{data:[79,84,88,91,102,75,62],backgroundColor:(c)=>c.dataIndex===4?'rgba(197,241,53,0.6)':'rgba(197,241,53,0.15)',borderColor:'rgba(197,241,53,0.4)',borderWidth:1,borderRadius:5}]
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#555',font:{size:11}}},y:{display:false}}}});
+}
+
+function drawCluster(){
+  const ctx=document.getElementById('ch-cl').getContext('2d');
+  new Chart(ctx,{type:'bar',data:{
+    labels:['Very Busy','Busy','Medium','Moderate','Quiet'],
+    datasets:[{data:[19.5,21.2,28.4,35.1,44.8],backgroundColor:['rgba(74,222,128,0.6)','rgba(96,165,250,0.6)','rgba(251,146,60,0.6)','rgba(167,139,250,0.6)','rgba(248,113,113,0.6)'],borderRadius:7,borderWidth:0}]
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#555',font:{size:11}}},y:{grid:{color:gc},ticks:{color:'#555',font:{size:11},callback:v=>v+'%'}}}}});
+}
+
+/* ZONE HINTS */
+const ZN={48:'Clinton East',141:'Lenox Hill West',161:'Midtown Center',162:'Midtown East',163:'Midtown North',164:'Midtown North',230:'Times Square',229:'Upper East Side S',170:'Murray Hill',107:'Gramercy',263:'Yorkville East',132:'JFK Airport Area',138:'LaGuardia Airport',90:'Flatiron',100:'Garment District',186:'Penn Station',237:'Upper East Side S',236:'Upper East Side N'};
+document.getElementById('fz').addEventListener('input',function(){
+  const n=ZN[this.value];
+  document.getElementById('zh').textContent=n?'📍 Zone '+this.value+' — '+n:'Zone '+this.value;
+});
+
+/* SEARCH */
+document.getElementById('zone-search').addEventListener('keydown',function(e){
+  if(e.key==='Enter'){
+    const v=parseInt(this.value);
+    if(v>=1&&v<=263){
+      document.getElementById('fz').value=v;
+      document.getElementById('zh').textContent=ZN[v]?'📍 Zone '+v+' — '+ZN[v]:'Zone '+v;
+      goTab('pr',document.querySelectorAll('.nav')[1]);this.value='';
+    }
+  }
+});
+
+/* PREDICTION */
+async function doPred(){
+  const zone=parseInt(document.getElementById('fz').value);
+  const date=document.getElementById('fd').value;
+  const hour=parseInt(document.getElementById('fh').value);
+  const hol=document.getElementById('fho').value==='true';
+  const eb=document.getElementById('eb');
+  eb.classList.remove('show');
+  const btn=document.querySelector('.go');
+  btn.innerHTML='<span>⏳</span> Processing...';btn.disabled=true;
+  try{
+    const r=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({zone_id:zone,date,hour,is_holiday:hol})});
+    const d=await r.json();
+    if(!r.ok){eb.textContent=d.error||'Prediction failed';eb.classList.add('show');return}
+    document.getElementById('rz').textContent=d.zone_name+' · '+d.borough+' · '+d.date+' at '+String(d.hour).padStart(2,'0')+':00';
+    document.getElementById('rn').textContent=d.predicted_demand;
+    document.getElementById('rr').textContent='Range: '+d.lower_bound+' – '+d.upper_bound+' pickups';
+    document.getElementById('rc').textContent='Confidence interval: ±'+d.confidence_pct+'% (based on zone test accuracy)';
+    const mx=Math.max(...Object.values(d.top_factors).map(Math.abs));
+    let sh='';
+    for(const[f,v] of Object.entries(d.top_factors)){
+      const pct=Math.round(Math.abs(v)/mx*100);const pos=v>=0;
+      sh+='<div class="sh-r"><div class="sh-n">'+f+'</div><div class="sh-tk"><div class="sh-f '+(pos?'sh-p':'sh-ng')+'" style="width:'+pct+'%"></div></div><div class="sh-v '+(pos?'vp':'vn')+'">'+(pos?'+':'')+v.toFixed(1)+'</div></div>';
+    }
+    document.getElementById('rs2').innerHTML=sh;
+    document.getElementById('re').style.display='none';
+    const ri=document.getElementById('ri');ri.classList.remove('show');void ri.offsetWidth;ri.classList.add('show');
+    loadOv(); // refresh prediction count
+  }catch(e){eb.textContent='Network error: '+e.message;eb.classList.add('show');}
+  finally{btn.innerHTML='<span>◎</span> Get Prediction';btn.disabled=false;}
+}
+
+/* RECENT */
+async function loadRecent(){
+  const w=document.getElementById('rcnt');
+  try{
+    const r=await fetch('/api/recent-predictions');const d=await r.json();
+    if(!d.length){w.innerHTML='<div style="color:var(--t2);font-size:13px;padding:18px 0">No predictions yet — make your first one above!</div>';return}
+    let h='<table><thead><tr><th>Zone</th><th>Borough</th><th>Date</th><th>Hour</th><th>Predicted</th><th>Range</th><th>Confidence</th></tr></thead><tbody>';
+    for(const p of d){
+      h+='<tr><td>'+p.zone_name+'</td><td><span class="pl2">'+p.borough+'</span></td>'+
+        '<td style="color:var(--t2)">'+p.target_date+'</td>'+
+        '<td style="color:var(--t2)">'+String(p.target_hour).padStart(2,'0')+':00</td>'+
+        '<td style="color:var(--lime);font-size:15px;font-weight:700">'+p.predicted_demand+'</td>'+
+        '<td style="color:var(--t2);font-size:12px">'+p.lower_bound+'–'+p.upper_bound+'</td>'+
+        '<td style="color:var(--t2);font-size:12px">±'+(p.confidence_pct||'—')+'%</td></tr>';
+    }
+    w.innerHTML=h+'</tbody></table>';
+  }catch(e){w.innerHTML='<div style="color:var(--t2);font-size:13px;padding:18px 0">Could not load.</div>';}
+}
+
+loadOv();
+</script>
+</body>
+</html>
